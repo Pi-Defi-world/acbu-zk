@@ -20,6 +20,7 @@
   ],
   "license": "MIT",
   "scripts": {
+    "dev": "cd frontend/zk-comply-frontend && npm run dev",
     "circuit:test": "cd circuits/zk_comply_circuit && nargo test",
     "circuit:build": "cd circuits/zk_comply_circuit && nargo compile",
     "contracts:build": "cd contracts/zk_verifier && cargo build --target wasm32v1-none --release && cd ../zk_gate && cargo build --target wasm32v1-none --release",
