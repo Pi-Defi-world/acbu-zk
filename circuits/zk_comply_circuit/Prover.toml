@@ -1,0 +1,7 @@
+kyc_level = "1"
+country_code = "566"
+salt = "12345"
+commitment = "0x208a72dec0df0224f59fdf62644c391524b9a313a49f62c90f0a20df1c84a391"
+required_kyc = "1"
+allowed_country = "566"
+nullifier = "0x2697e800e3f99e36c7132d4fe6a62561a2f64de34e4fee8e67cf1662282631e7"
