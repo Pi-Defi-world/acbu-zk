@@ -1,8 +1,9 @@
 /**
  * Stellar Soroban contract interactions.
  *
- * Handles deploying the verifier, verifying proofs on-chain,
- * and checking wallet verification status.
+ * Handles deploying the verifier and gate contracts, registering
+ * KYC attestations, verifying proofs on-chain, and checking wallet
+ * verification status.
  */
 
 import {
@@ -11,8 +12,11 @@ import {
   Networks,
   Keypair,
   Contract,
+  Operation,
   xdr,
   Address,
+  StrKey,
+  hash,
   scValToNative,
   nativeToScVal,
 } from "@stellar/stellar-sdk";
@@ -21,8 +25,36 @@ import type { ProofArtifacts, VerificationResult } from "./types.js";
 const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 const TESTNET_PASSPHRASE = Networks.TESTNET;
 
+function randomSalt(): Uint8Array {
+  const salt = new Uint8Array(32);
+  crypto.getRandomValues(salt);
+  return salt;
+}
+
+/**
+ * Derive the contract ID that a `createCustomContract` operation will
+ * produce. `result.hash` is only the transaction hash; the contract ID
+ * is the hash of the deploy preimage built from the deployer address
+ * and the salt used in the operation.
+ */
+function contractIdFromDeploy(sourceAccount: string, salt: Uint8Array): string {
+  const preimage = xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+    new xdr.ContractIdPreimageFromAddress({
+      address: Address.fromString(sourceAccount).toScAddress(),
+      salt: Buffer.from(salt),
+    })
+  );
+
+  return StrKey.encodeContract(hash(preimage.toXDR()));
+}
+
 /**
  * Deploy the ZK-Comply verifier contract.
+ *
+ * Returns the deployed CONTRACT ID (C...). `createCustomContract`
+ * resolves to the contract ID as its operation result — the transaction
+ * hash is a different identifier and cannot be used to call the
+ * contract afterwards.
  */
 export async function deployVerifier(
   secretKey: string,
@@ -32,14 +64,17 @@ export async function deployVerifier(
   const keypair = Keypair.fromSecret(secretKey);
   const source = await rpc.getAccount(keypair.publicKey());
 
+  const salt = randomSalt();
+
   const tx = new TransactionBuilder(source, {
     fee: "10000",
     networkPassphrase: TESTNET_PASSPHRASE,
   })
     .addOperation(
-      Contract.createContractFromWasmHash({
+      Operation.createCustomContract({
+        address: Address.fromString(keypair.publicKey()),
         wasmHash,
-        source: keypair.publicKey(),
+        salt,
       })
     )
     .setTimeout(30)
@@ -53,7 +88,50 @@ export async function deployVerifier(
     throw new Error(`Deploy failed: ${JSON.stringify(result)}`);
   }
 
-  return result.hash;
+  return contractIdFromDeploy(keypair.publicKey(), salt);
+}
+
+/**
+ * Deploy the ZK-Comply gate contract.
+ *
+ * The gate's constructor takes the address of the verifier contract it
+ * delegates compliance checks to. Returns the deployed CONTRACT ID.
+ */
+export async function deployGate(
+  secretKey: string,
+  wasmHash: Buffer,
+  verifierAddress: string
+): Promise<string> {
+  const rpc = new SorobanRpc.Server(TESTNET_RPC);
+  const keypair = Keypair.fromSecret(secretKey);
+  const source = await rpc.getAccount(keypair.publicKey());
+
+  const salt = randomSalt();
+
+  const tx = new TransactionBuilder(source, {
+    fee: "10000",
+    networkPassphrase: TESTNET_PASSPHRASE,
+  })
+    .addOperation(
+      Operation.createCustomContract({
+        address: Address.fromString(keypair.publicKey()),
+        wasmHash,
+        salt,
+        constructorArgs: [Address.fromString(verifierAddress).toScVal()],
+      })
+    )
+    .setTimeout(30)
+    .build();
+
+  const prepared = await rpc.prepareTransaction(tx);
+  prepared.sign(keypair);
+  const result = await rpc.sendTransaction(prepared);
+
+  if (result.status === "ERROR") {
+    throw new Error(`Deploy failed: ${JSON.stringify(result)}`);
+  }
+
+  return contractIdFromDeploy(keypair.publicKey(), salt);
 }
 
 /**
