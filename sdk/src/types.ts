@@ -26,3 +26,21 @@ export interface VerificationResult {
   txHash?: string;
   error?: string;
 }
+
+/**
+ * A KYC attestation issued by the trusted KYC authority (ACBU backend).
+ *
+ * The authority derives `kycLevel` / `countryCode` from its own verified
+ * records and computes:
+ *   - `commitment` = poseidon2(kycLevel, countryCode, salt)
+ *   - `attestedCredential` = poseidon2(kycLevel, countryCode)
+ * and registers both on-chain via `registerCommitment` (AZ-002). Proofs
+ * may only use attested credentials — self-asserted values are rejected
+ * by the verifier contract.
+ */
+export interface KycAttestation {
+  commitment: string;
+  attestedCredential: string;
+  kycLevel: number;
+  countryCode: number;
+}

@@ -88,13 +88,30 @@ stellar contract install \
   --wasm target/wasm32v1-none/release/zk_comply_verifier.wasm
 # Returns: <wasm_hash>
 
-# Deploy instance (requires VK from circuit compilation)
+# Deploy instance (requires VK from circuit compilation and the KYC
+# authority address — the trusted commitment registry attester, AZ-002)
 stellar contract deploy \
   --network testnet \
   --source deployer \
   --wasm-hash <wasm_hash> \
   -- \
-  --vk_bytes <path_to_vk_file>
+  --vk_bytes <path_to_vk_file> \
+  --attester <KYC_AUTHORITY_ADDRESS>
+```
+
+### Attest KYC commitments (attester)
+
+After a user's redacted KYC review is approved, the ACBU backend (the
+attester) binds the user's commitment to the attested credential hash
+`poseidon2(kycLevel, countryCode)` computed from its **own** verified
+records — never from user-claimed values:
+
+```bash
+# Via the SDK (see sdk/src/contracts.ts):
+#   registerCommitment(attesterSecretKey, verifierContractId, commitment, attestedCredential)
+#
+# The verifier contract's `verify` rejects any proof whose commitment was
+# never attested this way (AZ-002).
 ```
 
 ---

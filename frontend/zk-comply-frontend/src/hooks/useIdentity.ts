@@ -7,6 +7,8 @@ export interface UserIdentity {
   countryName: string;
   stellarAddress: string;
   isVerified: boolean;
+  /** Hex `poseidon2(kycLevel, countryCode)` attested by the KYC authority (AZ-002) */
+  attestedCredential: string | null;
 }
 
 const COUNTRY_MAP: Record<string, { code: number; name: string }> = {
@@ -21,6 +23,13 @@ const COUNTRY_MAP: Record<string, { code: number; name: string }> = {
   TZ: { code: 834, name: "Tanzania" },
   UG: { code: 800, name: "Uganda" },
 };
+
+interface KycAttestationResponse {
+  kyc_level?: number;
+  country_code?: number;
+  attested_credential?: string;
+  commitment?: string;
+}
 
 function kycStatusToLevel(status: string): number {
   switch (status?.toLowerCase()) {
@@ -66,13 +75,29 @@ export function useIdentity(apiKey: string | null) {
     }>("/users/me", { token: apiKey })
       .then((user) => {
         const country = mapCountry(user.country_code);
-        setIdentity({
+        // AZ-002: proofs may only use credentials attested by the trusted
+        // KYC authority — never a client-side mapping of a status string.
+        // Prefer the attested values when the authority has issued one.
+        const base = {
           kycLevel: kycStatusToLevel(user.kyc_status || ""),
           countryCode: country.code,
           countryName: country.name,
           stellarAddress: user.stellar_address || "",
           isVerified: (user.kyc_status || "").toLowerCase() !== "unverified",
-        });
+        };
+        return get<KycAttestationResponse>("/zk/attestations/me", {
+          token: apiKey,
+        })
+          .then((attestation) => ({
+            ...base,
+            kycLevel: attestation.kyc_level ?? base.kycLevel,
+            countryCode: attestation.country_code ?? base.countryCode,
+            attestedCredential: attestation.attested_credential ?? null,
+          }))
+          .catch(() => ({ ...base, attestedCredential: null }));
+      })
+      .then((identity) => {
+        setIdentity(identity);
         setLoading(false);
       })
       .catch((err) => {

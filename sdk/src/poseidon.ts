@@ -70,3 +70,19 @@ export async function computeNullifier(
 ): Promise<bigint> {
   return poseidon2Hash2(commitment, salt);
 }
+
+/**
+ * Compute the attested credential binding hash (AZ-002).
+ *
+ * This is what the KYC authority attests alongside the commitment: the
+ * circuit ties it to the same private credential via
+ * `poseidon2_hash_2(kyc_level, country_code)`, so only credentials the
+ * authority actually verified can be proven. The authority computes this
+ * from its own verified records, never from user-claimed values.
+ */
+export async function computeAttestedCredential(cred: {
+  kycLevel: number;
+  countryCode: number;
+}): Promise<bigint> {
+  return poseidon2Hash2(BigInt(cred.kycLevel), BigInt(cred.countryCode));
+}

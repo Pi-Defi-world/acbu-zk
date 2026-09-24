@@ -85,7 +85,15 @@ export function ComplianceForm({ apiKey }: { apiKey: string }) {
             </div>
           )}
 
-          {identity && identity.isVerified && (
+          {identity && identity.isVerified && !identity.attestedCredential && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400">
+              Your KYC is verified but not yet attested by the KYC authority.
+              The ACBU authority must attest your credential before a proof
+              can be generated.
+            </div>
+          )}
+
+          {identity && identity.isVerified && identity.attestedCredential && (
             <button
               onClick={() => setStep("configure")}
               className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all h-9 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 w-full"
@@ -282,6 +290,14 @@ function ProvingStep({
   useState(() => {
     (async () => {
       try {
+        // AZ-002: only credentials attested by the trusted KYC authority
+        // may be proven — the contract rejects unattested commitments.
+        if (!identity.attestedCredential) {
+          onError(
+            "No KYC attestation found. The ACBU KYC authority must attest your credential before a proof can be generated."
+          );
+          return;
+        }
         const { computeCommitment, computeNullifier } = await import(
           "../sdk/poseidon"
         );

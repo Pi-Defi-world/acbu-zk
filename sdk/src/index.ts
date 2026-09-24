@@ -5,7 +5,7 @@
  * submits them to the Stellar Soroban verifier contract.
  */
 
-export { computeCommitment, computeNullifier } from "./poseidon.js";
+export { computeCommitment, computeNullifier, computeAttestedCredential } from "./poseidon.js";
 export { generateProof, loadCircuit } from "./prover.js";
-export { submitProof, deployVerifier, deployGate } from "./contracts.js";
-export type { Credential, ComplianceInput, ProofArtifacts } from "./types.js";
+export { submitProof, deployVerifier, deployGate, registerCommitment } from "./contracts.js";
+export type { Credential, ComplianceInput, ProofArtifacts, KycAttestation } from "./types.js";
