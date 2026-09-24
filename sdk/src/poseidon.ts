@@ -14,7 +14,8 @@ let bb: BarretenbergSync | null = null;
 
 async function getBb(): Promise<BarretenbergSync> {
   if (!bb) {
-    bb = await BarretenbergSync.new();
+    // bb.js 0.87.0 exposes a singleton constructor (`new` is private).
+    bb = await BarretenbergSync.initSingleton();
   }
   return bb;
 }

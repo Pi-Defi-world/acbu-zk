@@ -5,25 +5,16 @@
  * `poseidon2_hash_2` and `poseidon2_hash_4` functions.
  */
 
-let bbModule: any = null;
+import { BarretenbergSync, Fr } from "@aztec/bb.js";
+
+let bbModule: BarretenbergSync | null = null;
 
 async function getBb() {
   if (!bbModule) {
-    const bb = await import("@aztec/bb.js");
-    bbModule = {
-      instance: await bb.BarretenbergSync.new(),
-    };
+    // bb.js 0.87.0 exposes a singleton constructor (`new` is private).
+    bbModule = await BarretenbergSync.initSingleton();
   }
   return bbModule;
-}
-
-function toField(n: bigint): Uint8Array {
-  const hex = n.toString(16).padStart(64, "0");
-  const bytes = new Uint8Array(32);
-  for (let i = 0; i < 32; i++) {
-    bytes[i] = parseInt(hex.substring(i * 2, i * 2 + 2), 16);
-  }
-  return bytes;
 }
 
 function fromField(bytes: Uint8Array): bigint {
@@ -35,11 +26,9 @@ function fromField(bytes: Uint8Array): bigint {
 }
 
 export async function poseidon2Hash2(a: bigint, b: bigint): Promise<bigint> {
-  const { instance } = await getBb();
-  const result = instance.poseidon2Hash({
-    inputs: [toField(a), toField(b)],
-  });
-  return fromField(result.hash);
+  const bb = await getBb();
+  const result = bb.poseidon2Hash([new Fr(a), new Fr(b)]);
+  return fromField(new Uint8Array(result.toBuffer()));
 }
 
 export async function poseidon2Hash4(
@@ -48,11 +37,14 @@ export async function poseidon2Hash4(
   c: bigint,
   d: bigint
 ): Promise<bigint> {
-  const { instance } = await getBb();
-  const result = instance.poseidon2Hash({
-    inputs: [toField(a), toField(b), toField(c), toField(d)],
-  });
-  return fromField(result.hash);
+  const bb = await getBb();
+  const result = bb.poseidon2Hash([
+    new Fr(a),
+    new Fr(b),
+    new Fr(c),
+    new Fr(d),
+  ]);
+  return fromField(new Uint8Array(result.toBuffer()));
 }
 
 export async function computeCommitment(cred: {

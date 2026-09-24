@@ -7,16 +7,30 @@
 - **pnpm** (for ACBU frontend/backend)
 - **npm** (for ZK frontend)
 - **Stellar CLI** 21.2+
-- **Noir** 1.0.0-beta.22 (`nargo`)
-- **Barretenberg** (`bb`) or `@aztec/bb.js`
+- **Noir** `1.0.0-beta.9` (`nargo`) — pinned, shared with
+  `ultrahonk-soroban-verifier`
+- **Barretenberg** `bb` `v0.87.0` (or `@aztec/bb.js@0.87.0`, the matching
+  JS binding)
+
+> **Shared-circuit toolchain (AZ-011)** — The on-chain verifier
+> (`ultrahonk_rust_verifier`) only verifies UltraHonk proofs and
+> verification keys built with **Noir 1.0.0-beta.9 + Barretenberg
+> v0.87.0**. Serialization and constraint semantics changed between
+> beta.9 and beta.22, so artifacts built with any other version will be
+> rejected on-chain. Never build the circuits with a different
+> toolchain; upgrade only by changing the pin everywhere at once.
 
 ```bash
 # Install wasm32v1-none target
 rustup target add wasm32v1-none
 
-# Install nargo
+# Install nargo pinned to the shared toolchain
 curl -L https://raw.githubusercontent.com/noir-lang/noirup/main/install | bash
-noirup
+noirup -v 1.0.0-beta.9
+
+# Install bb pinned to the shared toolchain
+curl -L https://raw.githubusercontent.com/AztecProtocol/aztec-packages/master/barretenberg/cpp/installation/install | bash
+bbup -v v0.87.0
 
 # Install Stellar CLI
 cargo install stellar-cli
